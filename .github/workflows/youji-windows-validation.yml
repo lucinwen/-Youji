@@ -43,30 +43,36 @@ jobs:
         run: |
           python tests/moteary/test_acceptance_portability.py
           if ($LASTEXITCODE -ne 0) { throw 'Portability tests failed' }
+          python tests/moteary/test_frontend_observability.py
+          if ($LASTEXITCODE -ne 0) { throw 'Observability tests failed' }
       - name: Frozen frontend dependencies
         timeout-minutes: 10
         run: |
           pnpm.cmd --dir web install --frozen-lockfile *> "$env:RUNNER_TEMP/frontend-install.log"
           if ($LASTEXITCODE -ne 0) { throw 'Frozen frontend dependency installation failed' }
       - name: Vite CLI starts
+        id: probe_cli
         continue-on-error: true
         timeout-minutes: 2
         run: |
           python scripts/youji_frontend_diagnostic.py cli
           if ($LASTEXITCODE -ne 0) { throw 'Fixed-label preflight failed' }
       - name: Native Rolldown load
+        id: probe_rolldown
         continue-on-error: true
         timeout-minutes: 2
         run: |
           python scripts/youji_frontend_diagnostic.py rolldown
           if ($LASTEXITCODE -ne 0) { throw 'Fixed-label preflight failed' }
       - name: Native Tailwind Oxide load
+        id: probe_oxide
         continue-on-error: true
         timeout-minutes: 2
         run: |
           python scripts/youji_frontend_diagnostic.py oxide
           if ($LASTEXITCODE -ne 0) { throw 'Fixed-label preflight failed' }
       - name: Native LightningCSS load
+        id: probe_lightningcss
         continue-on-error: true
         timeout-minutes: 2
         run: |
@@ -100,6 +106,51 @@ jobs:
       - name: Frontend category unknown
         if: steps.release_diag.outputs.category == 'unknown'
         run: Write-Output 'unknown'
+      - name: Observed Vite CLI starts PASSED
+        if: always() && steps.probe_cli.outcome == 'success'
+        run: Write-Output 'PASSED'
+      - name: Observed Vite CLI starts FAILED
+        if: always() && steps.probe_cli.outcome == 'failure'
+        run: Write-Output 'FAILED'
+      - name: Observed Vite CLI starts NOT_RUN
+        if: always() && steps.probe_cli.outcome != 'success' && steps.probe_cli.outcome != 'failure'
+        run: Write-Output 'NOT_RUN'
+      - name: Observed Native Rolldown load PASSED
+        if: always() && steps.probe_rolldown.outcome == 'success'
+        run: Write-Output 'PASSED'
+      - name: Observed Native Rolldown load FAILED
+        if: always() && steps.probe_rolldown.outcome == 'failure'
+        run: Write-Output 'FAILED'
+      - name: Observed Native Rolldown load NOT_RUN
+        if: always() && steps.probe_rolldown.outcome != 'success' && steps.probe_rolldown.outcome != 'failure'
+        run: Write-Output 'NOT_RUN'
+      - name: Observed Native Tailwind Oxide load PASSED
+        if: always() && steps.probe_oxide.outcome == 'success'
+        run: Write-Output 'PASSED'
+      - name: Observed Native Tailwind Oxide load FAILED
+        if: always() && steps.probe_oxide.outcome == 'failure'
+        run: Write-Output 'FAILED'
+      - name: Observed Native Tailwind Oxide load NOT_RUN
+        if: always() && steps.probe_oxide.outcome != 'success' && steps.probe_oxide.outcome != 'failure'
+        run: Write-Output 'NOT_RUN'
+      - name: Observed Native LightningCSS load PASSED
+        if: always() && steps.probe_lightningcss.outcome == 'success'
+        run: Write-Output 'PASSED'
+      - name: Observed Native LightningCSS load FAILED
+        if: always() && steps.probe_lightningcss.outcome == 'failure'
+        run: Write-Output 'FAILED'
+      - name: Observed Native LightningCSS load NOT_RUN
+        if: always() && steps.probe_lightningcss.outcome != 'success' && steps.probe_lightningcss.outcome != 'failure'
+        run: Write-Output 'NOT_RUN'
+      - name: Observed Frontend release PASSED
+        if: always() && steps.release_diag.outcome == 'success'
+        run: Write-Output 'PASSED'
+      - name: Observed Frontend release FAILED
+        if: always() && steps.release_diag.outcome == 'failure'
+        run: Write-Output 'FAILED'
+      - name: Observed Frontend release NOT_RUN
+        if: always() && steps.release_diag.outcome != 'success' && steps.release_diag.outcome != 'failure'
+        run: Write-Output 'NOT_RUN'
       - name: Frontend result gate
         if: always()
         run: |
